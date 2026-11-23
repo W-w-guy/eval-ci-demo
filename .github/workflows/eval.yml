@@ -9,9 +9,13 @@ on:
       - "evals/**"
       - "app/**"
       - ".github/workflows/eval.yml"
-  schedule:
-    # 每天 02:00（UTC+8）夜间全量回归：UTC 18:00
-    - cron: "0 18 * * *"
+  # 夜间定时回归已停用（2026-11-23）。
+  # 原因：自托管 runner 出网经透明代理（DNS 解析到 198.18.0.x fake-ip 段），
+  #       artifact 上传到 blob storage 长连接必被 ECONNRESET，每晚必失败并发电邮。
+  # 代码类步骤（lint/pii-scan/run/gate/report）均正常，属基础设施问题，非用例问题。
+  # 需要夜间回归时改为手动触发（workflow_dispatch）或在此恢复 schedule。
+  # schedule:
+  #   - cron: "0 18 * * *"
   workflow_dispatch:
     inputs:
       suite:
@@ -81,6 +85,9 @@ jobs:
 
       - name: 上传 HTML 报告（保留 30 天）
         if: always()
+        # continue-on-error：本 runner 出网经代理，artifact 上传易 ECONNRESET，
+        # 不应因基础设施抖动把整次回归判红（代码类步骤结果仍看前面各步）。
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: eval-report
